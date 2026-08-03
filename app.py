@@ -1,9 +1,10 @@
 """
 Streamlit UI for the GDPR RAG system.
 
-Two modes:
-  - FASTAPI_URL set → calls deployed FastAPI backend (Koyeb)
-  - FASTAPI_URL not set → runs chain in-process (local dev)
+Three modes:
+  - HF Spaces / no FASTAPI_URL → runs chain in-process (Groq + sentence-transformers)
+  - FASTAPI_URL set             → calls deployed FastAPI backend
+  - Local + LM_PROVIDER=local  → uses LM Studio (Gemma 4 + nomic embeddings)
 
 Run locally:  streamlit run app.py
 """
@@ -86,17 +87,29 @@ def _stream_via_http(question: str, top_k: int):
                 yield chunk
 
 
+def _get_secret(key: str, default: str = "") -> str:
+    """Read from Streamlit secrets (HF Spaces) or environment/.env."""
+    try:
+        return st.secrets[key]
+    except Exception:
+        import os
+        from dotenv import dotenv_values
+        env = dotenv_values(Path(__file__).parent / ".env")
+        return env.get(key) or os.environ.get(key, default)
+
+
 @st.cache_resource(show_spinner="Building index — first run takes ~60 s…")
 def _load_local_chain():
-    """In-process chain for local development."""
+    """In-process chain — works on HF Spaces (Groq) and local (LM Studio or Groq)."""
     from src.config import settings
     from src.ingestion.pdf_parser import LegalPDFParser
     from src.retrieval.retriever import HybridRetriever
+    from src.retrieval.reranker import CrossEncoderReranker
     from src.generation.chain import RAGChain, LocalRAGChain
 
     pdf = Path("data/raw/gdpr.pdf")
     if not pdf.exists():
-        st.error("data/raw/gdpr.pdf not found.")
+        st.error("data/raw/gdpr.pdf not found. Add it to data/raw/ and restart.")
         st.stop()
 
     doc = LegalPDFParser().parse(pdf)
@@ -112,19 +125,22 @@ def _load_local_chain():
         top_k_bm25=settings.top_k_bm25,
     )
     chunk_lookup = {c.chunk_id: c for c in chunks}
+    reranker = CrossEncoderReranker()
 
     if use_local:
         chain = LocalRAGChain(
             retriever=retriever, chunk_lookup=chunk_lookup,
             model=settings.lmstudio_llm_model, base_url=settings.lmstudio_base_url,
-            top_k=settings.top_k_final,
+            top_k=settings.top_k_final, reranker=reranker,
         )
     else:
+        # HF Spaces or Groq mode — read key from HF secrets or .env
+        groq_key = _get_secret("GROQ_API_KEY") or settings.groq_api_key
         chain = RAGChain(
             retriever=retriever, chunk_lookup=chunk_lookup,
-            groq_api_key=settings.groq_api_key, model=settings.groq_model,
+            groq_api_key=groq_key, model=settings.groq_model,
             max_tokens=settings.groq_max_tokens, temperature=settings.groq_temperature,
-            top_k=settings.top_k_final,
+            top_k=settings.top_k_final, reranker=reranker,
         )
     return chain, doc
 
