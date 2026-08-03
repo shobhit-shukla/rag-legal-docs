@@ -66,6 +66,10 @@ class HybridRetriever:
         self.top_k_dense = top_k_dense
         self.top_k_bm25 = top_k_bm25
 
+    @property
+    def chunk_lookup(self) -> dict[str, DocumentChunk]:
+        return self._chunk_lookup
+
     # ── Factory ───────────────────────────────────────────────────────────────
 
     @classmethod

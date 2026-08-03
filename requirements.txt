@@ -1,18 +1,35 @@
-chromadb==1.5.9
-fastapi==0.136.1
-groq==1.2.0
-langchain-community==0.4.1
-langchain-core==1.4.0
-langchain-text-splitters==1.1.2
-openai==2.36.0
-pgvector==0.4.2
-psycopg2-binary==2.9.12
-PyMuPDF==1.27.2.3
-python-dotenv==1.2.2
-rank-bm25==0.2.2
-requests==2.34.0
-sentence-transformers==5.4.1
-SQLAlchemy==2.0.49
+# Slim requirements for HF Spaces CPU Basic.
+#   - torchvision REMOVED   (unused — verified with grep)
+#   - CPU-only torch wheels (default PyPI torch bundles CUDA libs you can't use)
+#   - langfuse ADDED        (was missing, so _get_tracer() silently no-op'd)
+#   - langchain-community/core REMOVED (unused — verified with grep)
+#   - pgvector/psycopg2/sqlalchemy REMOVED (only used by pg_retriever.py /
+#     src/api/main.py, neither of which app.py imports — dead weight for the Space)
+
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+torch==2.11.0+cpu
+
+# ── Core app ──────────────────────────────────────────────────────────────────
 streamlit==1.45.1
-torchvision==0.26.0
+fastapi==0.136.1
 uvicorn==0.46.0
+
+# ── LLM providers ─────────────────────────────────────────────────────────────
+groq==1.2.0
+openai==2.36.0          # used by LMStudioEmbeddingFunction + LocalRAGChain
+
+# ── Retrieval ─────────────────────────────────────────────────────────────────
+chromadb==1.5.9
+rank-bm25==0.2.2
+sentence-transformers==5.4.1   # bi-encoder + CrossEncoder
+
+# ── Ingestion ─────────────────────────────────────────────────────────────────
+PyMuPDF==1.27.2.3
+
+# ── Observability ─────────────────────────────────────────────────────────────
+langfuse
+
+# ── Config ────────────────────────────────────────────────────────────────────
+python-dotenv==1.2.2
+requests==2.34.0

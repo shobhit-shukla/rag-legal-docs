@@ -13,12 +13,16 @@ __pycache__/
 dist/
 build/
 
-# Vector DB & index
-data/chroma/
-data/bm25.pkl
-
-# Raw PDFs (large files — add manually or via script)
-data/raw/*.pdf
+# Data directory — deny by default, allow-list the committed index artifacts.
+# The prebuilt Chroma + BM25 index ships in the repo so HF Spaces never
+# rebuilds it at cold start (that rebuild is what burned the CPU Basic quota).
+data/*
+!data/chroma/
+!data/chroma/**
+!data/bm25.pkl
+!data/index_stats.json
+!data/raw/
+!data/raw/gdpr.pdf
 
 # Evaluation outputs
 data/ragas_report.json

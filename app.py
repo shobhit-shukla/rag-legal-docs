@@ -11,6 +11,7 @@ Run locally:  streamlit run app.py
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -98,33 +99,25 @@ def _get_secret(key: str, default: str = "") -> str:
         return env.get(key) or os.environ.get(key, default)
 
 
-@st.cache_resource(show_spinner="Building index — first run takes ~60 s…")
-def _load_local_chain():
-    """In-process chain — works on HF Spaces (Groq) and local (LM Studio or Groq)."""
+@st.cache_resource(show_spinner="Loading index and models…")
+def _load_prebuilt_chain():
+    """Loads the committed index — no PDF parsing, no re-embedding at cold start."""
     from src.config import settings
-    from src.ingestion.pdf_parser import LegalPDFParser
     from src.retrieval.retriever import HybridRetriever
     from src.retrieval.reranker import CrossEncoderReranker
     from src.generation.chain import RAGChain, LocalRAGChain
 
-    pdf = Path("data/raw/gdpr.pdf")
-    if not pdf.exists():
-        st.error("data/raw/gdpr.pdf not found. Add it to data/raw/ and restart.")
-        st.stop()
-
-    doc = LegalPDFParser().parse(pdf)
-    chunks = doc.chunks
     use_local = settings.llm_provider == "local"
 
-    retriever = HybridRetriever.from_chunks(
-        chunks,
+    retriever = HybridRetriever.load(
         persist_dir=settings.chroma_persist_dir,
-        embedding_model=settings.lmstudio_embed_model if use_local else "all-MiniLM-L6-v2",
-        lmstudio_url=settings.lmstudio_base_url if use_local else None,
+        collection_name="gdpr",
+        embedding_model="all-MiniLM-L6-v2",
+        bm25_path="./data/bm25.pkl",
         top_k_dense=settings.top_k_dense,
         top_k_bm25=settings.top_k_bm25,
     )
-    chunk_lookup = {c.chunk_id: c for c in chunks}
+    chunk_lookup = retriever.chunk_lookup
     reranker = CrossEncoderReranker()
 
     if use_local:
@@ -134,7 +127,6 @@ def _load_local_chain():
             top_k=settings.top_k_final, reranker=reranker,
         )
     else:
-        # HF Spaces or Groq mode — read key from HF secrets or .env
         groq_key = _get_secret("GROQ_API_KEY") or settings.groq_api_key
         chain = RAGChain(
             retriever=retriever, chunk_lookup=chunk_lookup,
@@ -142,7 +134,9 @@ def _load_local_chain():
             max_tokens=settings.groq_max_tokens, temperature=settings.groq_temperature,
             top_k=settings.top_k_final, reranker=reranker,
         )
-    return chain, doc
+
+    stats = json.loads(Path("data/index_stats.json").read_text())
+    return chain, stats
 
 
 # ── Sidebar ───────────────────────────────────────────────────────────────────
@@ -161,11 +155,11 @@ with st.sidebar:
         except Exception:
             st.warning("Backend unreachable")
     else:
-        st.caption("Backend: in-process (local)")
-        chain, doc = _load_local_chain()
-        st.metric("Pages", doc.total_pages)
-        st.metric("Articles", sum(1 for s in doc.raw_sections if s["type"] == "article"))
-        st.metric("Chunks", len(doc.chunks))
+        st.caption("Backend: in-process")
+        chain, stats = _load_prebuilt_chain()
+        st.metric("Pages", stats["pages"])
+        st.metric("Articles", stats["articles"])
+        st.metric("Chunks", stats["chunks"])
 
     st.divider()
     st.subheader("Settings")
