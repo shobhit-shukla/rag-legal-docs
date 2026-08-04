@@ -192,6 +192,40 @@ if "messages" not in st.session_state:
 
 st.title("⚖️ GDPR Legal Assistant")
 
+if not st.session_state.messages:
+    st.markdown(
+        "Ask a question about the **EU General Data Protection Regulation** "
+        "and get an answer grounded in the actual legal text — every claim is "
+        "cited to a specific article, and you can inspect the source passages "
+        "behind each answer."
+    )
+    with st.expander("ℹ️ How this works — read before your first question", expanded=True):
+        st.markdown(
+            """
+**How to use it**
+1. Type a question in the box below, or click one of the sidebar's quick questions.
+2. The answer streams in with inline citations like `(Article 17, GDPR)`.
+3. Click **"📄 N source(s) used"** under any answer to see the exact passages
+   retrieved, their page number, and a relevance score.
+
+**What it's good at**
+- Direct lookups — *"What does Article 17 say?"*
+- Paraphrased/semantic questions — *"Can someone ask a company to delete their data?"*
+- Multi-article synthesis — *"When must a Data Protection Officer be appointed?"*
+
+**What it will (correctly) refuse**
+- Questions outside the GDPR text — *"What's the capital of France?"*
+- Articles that don't exist — *"What does Article 200 say?"* (GDPR has 99 articles)
+
+In both refusal cases it will say the context doesn't cover it rather than
+guessing — that's citation enforcement working as intended, not a bug.
+
+**Under the hood:** hybrid retrieval (BM25 + dense embeddings) → cross-encoder
+reranking → Groq `llama-3.3-70b` generates the answer from only the retrieved
+passages. [See the full architecture on GitHub](https://github.com/shobhit-shukla/rag-legal-docs).
+"""
+        )
+
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])

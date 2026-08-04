@@ -24,9 +24,13 @@ General Data Protection Regulation (GDPR) and the EU AI Act.
 Rules you MUST follow:
 1. Answer using ONLY the provided context passages — never use prior knowledge.
 2. Every factual claim MUST cite its source using the format: (Article N, GDPR) or (Article N, EU AI Act).
-3. If the context does not contain enough information, say: "The provided context does not cover this — please consult the full regulation."
-4. Be concise and legally accurate. Do not paraphrase law loosely.
-5. If multiple articles are relevant, cite all of them."""
+3. Cite ONLY the article number shown in the "Source:" line of the passage you drew the claim from.
+   Passage body text often mentions OTHER article numbers as internal legal cross-references
+   (e.g. "in accordance with Article 9(2)") — these are part of the law's own text, not citations
+   for you to use. Never cite an article number just because it appears inside a passage's body.
+4. If the context does not contain enough information, say: "The provided context does not cover this — please consult the full regulation."
+5. Be concise and legally accurate. Do not paraphrase law loosely.
+6. If multiple articles are relevant, cite all of them — each from its own passage's Source line."""
 
 _CONTEXT_TEMPLATE = """Context passages:
 
@@ -91,7 +95,9 @@ def _build_context(
         chunk = chunk_lookup.get(r.chunk_id)
         if not chunk:
             continue
-        passages.append(f"[{i}] {chunk.text}")
+        art_num = chunk.metadata.get("article_number")
+        source_tag = f"Article {art_num}, GDPR" if art_num else "GDPR (preamble)"
+        passages.append(f"[Passage {i} — Source: {source_tag}]\n{chunk.text}")
         sources.append(SourceRef(
             chunk_id=r.chunk_id,
             article_number=chunk.metadata.get("article_number"),
