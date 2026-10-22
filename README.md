@@ -62,7 +62,7 @@ Query → Dense search (embeddings)  ─┐
 
 | Layer | Technology |
 |---|---|
-| **LLM** | Groq llama-3.3-70b-versatile |
+| **LLM** | Groq openai/gpt-oss-20b |
 | **Embeddings** | sentence-transformers all-MiniLM-L6-v2 |
 | **Vector DB** | ChromaDB (persistent on HF) |
 | **Keyword search** | BM25Okapi |

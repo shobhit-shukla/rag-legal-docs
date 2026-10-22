@@ -119,7 +119,7 @@ class RAGChain:
         retriever,
         chunk_lookup: dict[str, DocumentChunk],
         groq_api_key: str,
-        model: str = "llama-3.3-70b-versatile",
+        model: str = "openai/gpt-oss-20b",
         max_tokens: int = 1024,
         temperature: float = 0.1,
         top_k: int = 5,

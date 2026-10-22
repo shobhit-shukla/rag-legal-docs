@@ -15,7 +15,7 @@ class Settings(BaseSettings):
 
     # Groq (cloud / production)
     groq_api_key: str = ""
-    groq_model: str = "llama-3.3-70b-versatile"
+    groq_model: str = "openai/gpt-oss-20b"
     groq_max_tokens: int = 1024
     groq_temperature: float = 0.1
 
